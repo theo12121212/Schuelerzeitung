@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zeitungs-Viewer</title>
+    <script src="https://mozilla.github.io/pdf.js/build/pdf.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; }
+        canvas { border: 1px solid black; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>PDF-Zeitung anzeigen</h1>
+    <input type="file" id="fileInput" accept="application/pdf">
+    <button onclick="prevPage()">Vorherige Seite</button>
+    <button onclick="nextPage()">Nächste Seite</button>
+    <p>Seite <span id="page_num"></span> von <span id="page_count"></span></p>
+    <canvas id="pdfCanvas"></canvas>
+    
+    <script>
+        let pdfDoc = null,
+            pageNum = 1,
+            pageRendering = false,
+            canvas = document.getElementById("pdfCanvas"),
+            ctx = canvas.getContext("2d"),
+            scale = 1.5;
+        
+        document.getElementById("fileInput").addEventListener("change", function(event) {
+            let file = event.target.files[0];
+            if (file) {
+                let reader = new FileReader();
+                reader.onload = function(e) {
+                    let typedarray = new Uint8Array(e.target.result);
+                    pdfjsLib.getDocument(typedarray).promise.then(function(pdf) {
+                        pdfDoc = pdf;
+                        document.getElementById("page_count").textContent = pdf.numPages;
+                        renderPage(pageNum);
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        });
+        
+        function renderPage(num) {
+            pageRendering = true;
+            pdfDoc.getPage(num).then(function(page) {
+                let viewport = page.getViewport({ scale: scale });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                let renderContext = { canvasContext: ctx, viewport: viewport };
+                page.render(renderContext).promise.then(function() {
+                    pageRendering = false;
+                    document.getElementById("page_num").textContent = num;
+                });
+            });
+        }
+        
+        function nextPage() {
+            if (pdfDoc && pageNum < pdfDoc.numPages) {
+                pageNum++;
+                renderPage(pageNum);
+            }
+        }
+        
+        function prevPage() {
+            if (pdfDoc && pageNum > 1) {
+                pageNum--;
+                renderPage(pageNum);
+            }
+        }
+    </script>
+</body>
+</html>
